@@ -12,7 +12,7 @@
 // multi-threading
 void* osMutexInit()
 {
-    SceUID mutex = sceKernelCreateMutex(NULL, SCE_KERNEL_MUTEX_ATTR_RECURSIVE, 0, NULL);
+    SceUID mutex = sceKernelCreateMutex("OpenLara", SCE_KERNEL_MUTEX_ATTR_RECURSIVE, 0, NULL);
     if (mutex < 0)
     {
         return NULL;
@@ -221,7 +221,7 @@ int checkLanguage()
     return str - STR_LANG_EN;
 }
 
-extern "C" int32_t sceKernelChangeThreadVfpException(int32_t clear, int32_t set);
+// (sceKernelChangeThreadVfpException: in the SDK now)
 
 int main()
 {
@@ -259,11 +259,6 @@ int main()
 
     while (!Core::isQuit) {
         inputUpdate();
-
-        if (Input::joy[0].down[jkStart])
-        {
-            Core::quit();
-        }
 
         Game::update();
         Game::render();

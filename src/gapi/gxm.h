@@ -14,7 +14,7 @@
 #define DISPLAY_WIDTH           960
 #define DISPLAY_HEIGHT          544
 #define DISPLAY_STRIDE          1024
-#define DISPLAY_BUFFER_COUNT    2
+#define DISPLAY_BUFFER_COUNT    3
 #define DISPLAY_COLOR_FORMAT    SCE_GXM_COLOR_FORMAT_A8B8G8R8
 #define DISPLAY_PIXEL_FORMAT    SCE_DISPLAY_PIXELFORMAT_A8B8G8R8
 
@@ -249,7 +249,9 @@ namespace GAPI {
             int i = 0;
             while (i < pendings.length) {
                 if (pendings[i].frameIndex + DISPLAY_BUFFER_COUNT <= Core::stats.frameIndex) {
+                    SceUID uid = pendings[i].uid;
                     pendings.removeFast(i);
+                    freeGPU(uid); // (the GPU is done with it)
                 } else {
                     i++;
                 }
@@ -343,7 +345,7 @@ namespace GAPI {
             memset(&params, 0, sizeof(params));
             params.width           = DISPLAY_WIDTH;
             params.height          = DISPLAY_HEIGHT;
-            params.scenesPerFrame  = 1;
+            params.scenesPerFrame  = 4; // (more scenes than this on one target in flight: sceGxmEndScene waits for the GPU)
             params.multisampleMode = SCE_GXM_MULTISAMPLE_NONE;
             params.driverMemBlock  = -1;
 
@@ -904,7 +906,7 @@ namespace GAPI {
                 memset(&params, 0, sizeof(params));
                 params.width           = aWidth;
                 params.height          = aHeight;
-                params.scenesPerFrame  = 1;
+                params.scenesPerFrame  = 4; // (more scenes than this on one target in flight: sceGxmEndScene waits for the GPU)
                 params.multisampleMode = SCE_GXM_MULTISAMPLE_NONE;
                 params.driverMemBlock  = -1;
 
@@ -1130,7 +1132,7 @@ namespace GAPI {
         { // gxm
             SceGxmInitializeParams params;
             memset(&params, 0, sizeof(params));
-            params.displayQueueMaxPendingCount  = DISPLAY_BUFFER_COUNT - 1;
+            params.displayQueueMaxPendingCount  = 1; // (a third buffer lets the GPU start while one is shown and one waits; a longer queue would only add delay)
             params.displayQueueCallback         = displayCallback;
             params.displayQueueCallbackDataSize = sizeof(DisplayData);
             params.parameterBufferSize          = SCE_GXM_DEFAULT_PARAMETER_BUFFER_SIZE;
