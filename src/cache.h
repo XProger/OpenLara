@@ -591,7 +591,7 @@ struct WaterCache {
             if (level->rooms[i].alternateRoom > -1) {
                 int j = 0;
                 while (j < count) {
-                    if (items[j].from == i || items[j].to == i) {
+                    if (items[j].from == i || items[j].to == i || level->rooms[items[j].to].waterLevelSurface != TR::NO_WATER) { // (any of the rooms above)
                         items[j].deinit();
                         items[j] = items[--count];
                     } else
@@ -628,7 +628,8 @@ struct WaterCache {
 
         for (int i = 0; i < count; i++) {
             Item &item = items[i];
-            if (item.from == from && item.to == to) {
+            // an item has the whole surface of its underwater room: one is enough, however many rooms are above it
+            if (item.to == to && (item.from == from || level->rooms[to].waterLevelSurface != TR::NO_WATER)) {
                 if (!item.visible) {
                     visible++;
                     item.visible = true;
