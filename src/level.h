@@ -2117,7 +2117,8 @@ struct Level : IGame {
         if (entity.type != TR::Entity::TRAP_LAVA_EMITTER) {
             isModel = entity.modelIndex > 0;
             if (isModel) {
-                if (!mesh->models[controller->getModel()->index].geometry[mesh->transparent].count) return;
+                if (!mesh->models[controller->getModel()->index].geometry[mesh->transparent].count &&
+                    !(entity.isLara() && level.extra.braid > -1 && mesh->models[level.extra.braid].geometry[mesh->transparent].count)) return; // (in TR2 only Lara's braid is transparent)
             } else {
                 if (level.spriteSequences[-(entity.modelIndex + 1)].transp != mesh->transparent) return;
             }
