@@ -1,10 +1,5 @@
 #include "common.h"
 
-uint8 ADPCM4_ADAPT[] = { // IWRAM !
-    192,192,136,136,128,128,128,128, // -8..-1
-    112,128,128,128,128,136,136,192, //  0..+7
-};
-
 #if defined(__GBA__) && defined(USE_ASM)
     extern const uint8_t TRACKS_AD4[];
 #else
@@ -38,7 +33,8 @@ int8 soundBuffer[2 * SND_SAMPLES + 32]; // 32 bytes of silence for DMA overrun w
     out = res*quant + (zM1 - zM2);\
     zM2 = zM1;\
     zM1 = out;\
-    quant = (quant*(int32)ADPCM4_ADAPT[res+8] + 127) >> 7;\
+    out = 27 + 2*((res < 0) ? (-res) : res); \
+    quant = (quant*out + 31) >> 5;\
 
 void sndADPCM4_c(ADPCM4_STATE &state, int8* buffer, const uint8* data, int32 size)
 {
