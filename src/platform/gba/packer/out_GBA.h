@@ -2238,12 +2238,11 @@ struct out_GBA
                     fseek(f, 0, SEEK_END);
                     int32 size = ftell(f);
                     fseek(f, 0, SEEK_SET);
-                    tracks[index].data = new uint8[size];
+                    tracks[index].data = new uint8[(size+3)/4*4];
                     fread(tracks[index].data, 1, size, f);
                     fclose(f);
 
-                    tracks[index].size = size; // ad4 tool encodes 32-bit chunks, so no need to align
-                    ASSERT(tracks[index].size % 4 == 0);
+                    tracks[index].size = (size+3)/4*4;
                 }
             }
         }

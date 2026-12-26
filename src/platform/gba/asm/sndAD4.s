@@ -1,10 +1,9 @@
 #include "common_asm.inc"
 
 // Clamping is only required if the encoder gives overflow warnings.
-// To improve on speed, the music volume has been reduced to avoid this.
 #define CLAMP_OUTPUT 0
 
-// Unrolling saves 3.75 cycles per sample, but uses a lot more RAM.
+// Unrolling saves 1.75 cycles per sample, but uses a lot more RAM.
 #define UNROLL 0
 
 state   .req r0
@@ -16,37 +15,37 @@ zM2     .req r5
 tap     .req r6
 quant   .req r7
 n       .req r8
-mask    .req r9
+mask    .req r9 // also used for ceiling divide bias
 adapt   .req r10
-stepLUT .req r11
 temp    .req r12
 
 .macro adpcm4_decode zM1, zM2
     sub   tap, tap, tap, asr #3
-    add   tap, tap, \zM2
-    mov   temp, tap, asr #8
+    add   tap, \zM2
+    asr   temp, tap, #8
 #if CLAMP_OUTPUT
     teq   temp, temp, lsl #32-8
     eormi temp, mask, temp, asr #31
 #endif
     strb  temp, [buffer], #1
-    mov   n, n, ror #4
-    mov   temp, n, asr #32-4
+    ror   n, #4
+    asrs  temp, n, #32-4
     sub   \zM2, \zM1, \zM2
-    mla   \zM2, quant, temp, \zM2
+    mlane \zM2, quant, temp, \zM2
     // zM1 and zM2 now swapped
-    ldrb  temp, [stepLUT, temp]
+    lsls  temp, #1 + 2
+    negmi temp, temp
+    add   temp, #27 << 2
     mla   temp, quant, temp, mask
-    mov   quant, temp, lsr #7
+    lsr   quant, temp, #5 + 2
 .endm
 
 .global sndADPCM4_fill_asm
 sndADPCM4_fill_asm:
-    stmfd sp!, {r4-r11}
+    stmfd sp!, {r4-r10}
 
     ldmia state, {zM1,zM2,tap,quant}
     mov mask, #127
-    ldr stepLUT, =ADPCM4_ADAPT+8
 
 .loop:
     ldr   n, [data], #4
@@ -58,7 +57,7 @@ sndADPCM4_fill_asm:
 #if UNROLL
 .endr
 #else
-    adds  size, size, #1<<(32-3+1) // Count up the 8 samples
+    adds  size, #1<<(32-3+1) // Count up the 8 samples, two per iter
     bcc   1b
 #endif
     subs  size, #8/2 // size is provided as number of bytes
@@ -66,5 +65,5 @@ sndADPCM4_fill_asm:
 
     stmia state, {zM1,zM2,tap,quant}
 
-    ldmfd sp!, {r4-r11}
+    ldmfd sp!, {r4-r10}
     bx lr
