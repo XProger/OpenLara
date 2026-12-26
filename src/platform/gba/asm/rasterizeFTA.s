@@ -51,13 +51,12 @@ Rtmp    .req N
 Ltmp2   .req dtdx
 Rtmp2   .req dtdx
 
-.macro PUT_PIXELS
+.macro PUT_PIXELS offset
     tex indexA, t
     add t, dtdx, lsl #1
     cmp indexA, #0
     ldrneb indexA, [LMAP, indexA]
-    strneb indexA, [ptr]
-    add ptr, #2
+    strneb indexA, [ptr, #\offset]
 .endm
 
 .global rasterizeFTA_asm
@@ -198,7 +197,8 @@ rasterizeFTA_asm:
     tst width, #2
       beq .align_block_8px
 
-    PUT_PIXELS
+    PUT_PIXELS 0
+    add ptr, #2
 
     subs width, #2
       beq .scanline_end
@@ -207,17 +207,19 @@ rasterizeFTA_asm:
     tst width, #4
       beq .scanline_block_8px
 
-    PUT_PIXELS
-    PUT_PIXELS
+    PUT_PIXELS 0
+    PUT_PIXELS 2
+    add ptr, #4
 
     subs width, #4
       beq .scanline_end
 
 .scanline_block_8px:
-    PUT_PIXELS
-    PUT_PIXELS
-    PUT_PIXELS
-    PUT_PIXELS
+    PUT_PIXELS 0
+    PUT_PIXELS 2
+    PUT_PIXELS 4
+    PUT_PIXELS 6
+    add ptr, #8
 
     subs width, #8
       bne .scanline_block_8px

@@ -20,4 +20,7 @@
     <RemoteMachine0>192.168.1.49</RemoteMachine0>
     <UseAuthentication0>True</UseAuthentication0>
   </PropertyGroup>
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|ARM'">
+    <DebuggerFlavor>WindowsDeviceDebugger</DebuggerFlavor>
+  </PropertyGroup>
 </Project>

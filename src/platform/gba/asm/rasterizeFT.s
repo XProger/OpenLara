@@ -151,11 +151,16 @@ rasterizeFT_asm:
 
     add ptr, pixel, tmp             // ptr = pixel + x1
 
+    // Widths 1/2 sample only Lt/Rt; keep in sync with edge handling.
+    cmp width, #2
+      ble .scanline_draw
+
     divLUT inv, width               // inv = FixedInvU(width)
 
     subs dtdx, Rt, Lt               // duv = Rt - Lt
     scaleUV dtdx, dtmp, dtmp2, inv
 
+.scanline_draw:
     mov t, Lt                       // t = Lt
 
     // 2 bytes alignment (VRAM write requirement)

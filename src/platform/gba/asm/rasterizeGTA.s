@@ -59,14 +59,13 @@ Rtmp    .req spFIQ
 Ltmp2   .req N
 Rtmp2   .req N
 
-.macro PUT_PIXELS
+.macro PUT_PIXELS offset
     bic LMAP, g, #255
 
     tex indexA, t
     cmp indexA, #0
     ldrneb indexA, [LMAP, indexA]
-    strneb indexA, [ptr]
-    add ptr, #2
+    strneb indexA, [ptr, #\offset]
 
     add g, dgdx, lsl #1
     add t, dtdx, lsl #1
@@ -242,7 +241,8 @@ rasterizeGTA_asm:
     tst width, #2
       beq .align_block_8px
 
-    PUT_PIXELS
+    PUT_PIXELS 0
+    add ptr, #2
 
     subs width, #2
       beq .scanline_end
@@ -251,17 +251,19 @@ rasterizeGTA_asm:
     tst width, #4
       beq .scanline_block_8px
 
-    PUT_PIXELS
-    PUT_PIXELS
+    PUT_PIXELS 0
+    PUT_PIXELS 2
+    add ptr, #4
 
     subs width, #4
       beq .scanline_end
 
 .scanline_block_8px:
-    PUT_PIXELS
-    PUT_PIXELS
-    PUT_PIXELS
-    PUT_PIXELS
+    PUT_PIXELS 0
+    PUT_PIXELS 2
+    PUT_PIXELS 4
+    PUT_PIXELS 6
+    add ptr, #8
 
     subs width, #8
       bne .scanline_block_8px

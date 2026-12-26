@@ -36,6 +36,7 @@
     <ClInclude Include="..\..\fixed\fmt\phd.h">
       <Filter>fmt</Filter>
     </ClInclude>
+    <ClInclude Include="..\..\fixed\stream.h" />
   </ItemGroup>
   <ItemGroup>
     <Filter Include="lang">
@@ -45,7 +46,11 @@
       <UniqueIdentifier>{f297223e-368f-46b9-9f41-3e8075cbc5c2}</UniqueIdentifier>
     </Filter>
     <Filter Include="render">
+<<<<<<< Updated upstream
       <UniqueIdentifier>{fe1fca63-da0d-4e31-b8c4-1d61eb02d01b}</UniqueIdentifier>
+=======
+      <UniqueIdentifier>{26ce7195-c74c-4dee-ad8a-62b86ac3835b}</UniqueIdentifier>
+>>>>>>> Stashed changes
     </Filter>
   </ItemGroup>
 </Project>

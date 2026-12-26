@@ -42,7 +42,7 @@ EWRAM_DATA ExtraInfoLara playersExtra[MAX_PLAYERS];
     #define LEVEL_INFO(data, title, track, secrets) { #data, title, track, secrets }
 #endif
 
-EWRAM_DATA LevelID gLevelID = LVL_TR1_TITLE;
+EWRAM_DATA LevelID gLevelID = LVL_TR1_1;
 
 const LevelInfo gLevelInfo[LVL_MAX] = {
 // TR1

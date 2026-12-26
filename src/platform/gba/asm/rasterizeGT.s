@@ -181,6 +181,10 @@ rasterizeGT_asm:
 
     add ptr, pixel, Lx, asr #16     // ptr = pixel + x1
 
+    // Widths 1/2 sample only endpoints; stepped t/g are discarded below.
+    cmp width, #2
+      ble .align_left
+
     divLUT inv, width               // inv = FixedInvU(width)
 
     subs dtdx, Rt, Lt               // dtdx = Rt - Lt
