@@ -736,6 +736,8 @@ struct Video {
             AUDIO_SECTOR_SIZE = (16 + 112) * 18, // XA ADPCM data block size
 
             MAX_CHUNKS        = 4,
+
+            MAX_LOST_FRAMES   = 8,
         };
 
         struct SyncHeader {
@@ -772,6 +774,7 @@ struct Video {
             uint16 width;
             uint16 height;
             uint32 qscale;
+            bool   damaged;
             uint8  data[VIDEO_SECTOR_SIZE * VIDEO_SECTOR_MAX];
         };
 
@@ -793,6 +796,9 @@ struct Video {
         int   curVideoChunk;
         int   curAudioChunk;
 
+        uint32 readFrame;   // the frame being read and the sectors got so far
+        int    readSectors;
+
         Sound::XA *audioDecoder;
 
         struct {
@@ -802,7 +808,7 @@ struct Video {
 
         bool hasSyncHeader;
 
-        STR(Stream *stream) : Decoder(stream), videoChunksCount(0), audioChunksCount(0), curVideoChunk(-1), curAudioChunk(-1), audioDecoder(NULL)
+        STR(Stream *stream) : Decoder(stream), videoChunksCount(0), audioChunksCount(0), curVideoChunk(-1), curAudioChunk(-1), readFrame(0), readSectors(0), audioDecoder(NULL)
         {
             memset(videoChunks, 0, sizeof(videoChunks));
             memset(audioChunks, 0, sizeof(audioChunks));
@@ -901,29 +907,51 @@ struct Video {
                 {
                     VideoChunk *chunk = videoChunks + (videoChunksCount % MAX_CHUNKS);
 
-                    if (sector.chunkIndex == 0)
+                    if (readFrame == 0)
                     {
-                        readingVideo  = true;
-                        chunk->size   = 0;
-                        chunk->width  = sector.width;
-                        chunk->height = sector.height;
-                        chunk->qscale = sector.qscale;
+                        readFrame = sector.frameIndex;
                     }
 
-                    ASSERT(chunk->size + VIDEO_SECTOR_SIZE < sizeof(chunk->data));
-                    stream->raw(chunk->data + chunk->size, VIDEO_SECTOR_SIZE);
-                    chunk->size += VIDEO_SECTOR_SIZE;
+                // a bad disc or a bad copy of it has sectors of other frames in the middle of one:
+                // those are skipped, and a frame with lost sectors keeps its time but not its picture
+                    int lost = int(sector.frameIndex - readFrame);
 
-                    if (hasSyncHeader)
+                    if (lost < 0 || lost > MAX_LOST_FRAMES || sector.chunkIndex >= VIDEO_SECTOR_MAX || sector.chunksCount > VIDEO_SECTOR_MAX)
                     {
-                        stream->seek(280);
+                        stream->seek(VIDEO_SECTOR_SIZE + (hasSyncHeader ? 280 : 0));
+                        continue;
                     }
 
-                    if (sector.chunkIndex == sector.chunksCount - 1)
+                    chunk->width  = sector.width;
+                    chunk->height = sector.height;
+                    chunk->qscale = sector.qscale;
+
+                    if (lost == 0)
                     {
-                        videoChunksCount++;
-                        return true;
+                        readingVideo = true;
+
+                        stream->raw(chunk->data + sector.chunkIndex * VIDEO_SECTOR_SIZE, VIDEO_SECTOR_SIZE);
+                        readSectors++;
+
+                        if (hasSyncHeader)
+                        {
+                            stream->seek(280);
+                        }
+
+                        if (sector.chunkIndex != sector.chunksCount - 1)
+                        {
+                            continue;
+                        }
+                    } else {
+                        stream->seek(-int(sizeof(Sector) + (hasSyncHeader ? 24 : 0))); // the end of the frame is lost, this sector is for later
                     }
+
+                    chunk->damaged = lost != 0 || readSectors != sector.chunksCount;
+                    chunk->size    = sector.chunksCount * VIDEO_SECTOR_SIZE;
+                    readFrame++;
+                    readSectors = 0;
+                    videoChunksCount++;
+                    return true;
 
                 } else {
                     AudioChunk *chunk = audioChunks + (audioChunksCount++ % MAX_CHUNKS);
@@ -1215,6 +1243,12 @@ struct Video {
 
             VideoChunk *chunk = videoChunks + (curVideoChunk % MAX_CHUNKS);
 
+            if (chunk->damaged)
+            {
+                chunk->size = 0;
+                return true; // the last picture stays
+            }
+
             BitStream bs(chunk->data + 8, chunk->size - 8); // make bitstream without frame header
 
             int32 qscale = chunk->qscale;
@@ -1244,7 +1278,11 @@ struct Video {
                         while (readCode(bs, skip, ac))
                         {
                             index += skip + 1;
-                            ASSERT(index < 64);
+                            if (index > 63)
+                            {
+                                chunk->size = 0;
+                                return true; // damaged data
+                            }
                             block[STR_ZSCAN[index]] = SCALER(ac * STR_QTABLE[index] * qscale, AAN_EXTRA);
 
                             used_col |= (STR_ZSCAN[index] > 7) ? 1 << (STR_ZSCAN[index] & 7) : 0;
@@ -1517,7 +1555,6 @@ struct Video {
 
         if (!TR::getVideoTrack(id, playAsync, this)) {
             sample = Sound::play(decoder);
-            sample->pitch = pitch;
             if (sample) {
                 sample->pitch = pitch;
             }
